@@ -2,6 +2,10 @@
 
 Release notes for `@getmarrow/sdk`, newest first. The README documents only the current version; older notes live here. Feature documentation that still applies to the current code has been promoted into the README's permanent sections.
 
+## v3.8.1
+
+- README: warn-only plan wording instead of advisory. No code change.
+
 ## v3.8.0
 
 - New: `governanceChain(gateReceiptId)` reads the chain for one gate receipt: the attempted action, Marrow's decision, the owner approval and the recorded outcome.

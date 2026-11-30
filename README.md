@@ -4,7 +4,7 @@
 
 Marrow is the runtime control and proof layer for teams running AI agents. `@getmarrow/sdk` is the Node.js and TypeScript client for that layer: use it when you own the agent process and need pre-action policy gates, owner approvals, proof-backed completion, passive outcome capture, and tenant-scoped fleet learning in code.
 
-**Current version: 3.8.0.** See [What's New in v3.8.0](#whats-new-in-v380). Older release notes are in the [changelog](https://github.com/getmarrow/marrow-sdk/blob/master/CHANGELOG.md).
+**Current version: 3.8.1.** See [What's New in v3.8.1](#whats-new-in-v381). Older release notes are in the [changelog](https://github.com/getmarrow/marrow-sdk/blob/master/CHANGELOG.md).
 
 ## Contents
 
@@ -25,7 +25,7 @@ Marrow is the runtime control and proof layer for teams running AI agents. `@get
 - [Adaptive Policy](#adaptive-policy)
 - [Status, Resilience, and Client Updates](#status-resilience-and-client-updates)
 - [Model-cost usage evidence](#model-cost-usage-evidence)
-- [What's New in v3.8.0](#whats-new-in-v380)
+- [What's New in v3.8.1](#whats-new-in-v381)
 - [Configuration](#configuration)
 - [API Reference](#api-reference)
 - [Context and Workflow Examples](#context-and-workflow-examples)
@@ -396,7 +396,9 @@ Passive JSON fetch capture recognizes exact official HTTPS model endpoints (Open
 
 Streaming/SSE usage is not captured by this JSON path. Use an explicit usage adapter with authoritative final usage for streaming hosts. Proxies and unsupported endpoints do not acquire first-party billing proof from the response shape. Capturing one call does not prove complete account usage, Marrow overhead, baseline comparability or savings. Unknown facts may therefore leave dashboard costs partial or unavailable and savings pending.
 
-## What's New in v3.8.0
+## What's New in v3.8.1
+
+3.8.1 changes README wording only; the code is the same as 3.8.0, whose changes follow.
 
 - New: `governanceChain(gateReceiptId)` reads the chain for one gate receipt: the attempted action, Marrow's decision, the owner approval and the recorded outcome. It only reads; the chain is a record of what happened, never a permission.
 - New: `signedReceiptExport(receiptId)` returns the signed export answer as exact text (`answerText`), so it can be saved and checked later. Keep it as served: do not parse and re-write it, because a changed byte fails the signature check.

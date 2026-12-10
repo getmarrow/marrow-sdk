@@ -10,6 +10,7 @@ Marrow is the runtime control and proof layer for teams running AI agents. `@get
 
 - [Install](#install)
 - [Quick Start](#quick-start)
+- [Framework Governance Adapters](#framework-governance-adapters)
 - [Guarded Runs](#guarded-runs)
   - [Runtime gate verdicts](#runtime-gate-verdicts)
   - [Approvals](#approvals)
@@ -88,6 +89,40 @@ if (result.blocked || !result.ok) {
 You can also build the client from the environment with `marrowFromEnv()`, which reads `MARROW_API_KEY` (or `MARROW_KEY`) from the process environment and local env files; see [Environment](#environment).
 
 A successful `quickStatus()` proves authenticated status connectivity for this configured client and agent identity. It does not prove that every action is intercepted, that passive coverage is certified, or that an unwrapped harness is governed. Measured token savings remain zero until provider-observed usage counts land.
+
+## Framework Governance Adapters
+
+Drop-in, zero-dependency adapters govern tool execution and capture provider-reported token usage across Vercel AI SDK (`ai` v4/v5/v6), OpenAI, Anthropic, and OpenRouter. Every tool call runs Marrow's runtime gate before execution (with bounded, redacted argument summaries) and closes its outcome afterward unless the server marks it read-only (`must_commit_outcome: false`).
+
+### Vercel AI SDK (`@getmarrow/sdk/vercel-ai`)
+
+```ts
+import { generateText } from 'ai';
+import { withMarrowGovernance, createMarrowStepUsageRecorder, marrowFromEnv } from '@getmarrow/sdk/vercel-ai';
+
+const marrow = marrowFromEnv();
+const result = await generateText({
+  model,
+  tools: withMarrowGovernance(myTools, { client: marrow, onBlocked: 'return_error' }),
+  onStepFinish: createMarrowStepUsageRecorder(marrow, { provider: 'openai' }),
+  prompt: 'Deploy the staging worker.',
+});
+```
+
+Use `governVercelTools(marrow, myTools, options)` when passing an explicit `MarrowClient`. Set `onBlocked: 'throw'` (default) to throw `MarrowRuntimeGateBlockedError`, `'return_error'` to return `{ blocked: true, error, decision, gate_receipt_id, exact_next_action }` to the model loop, or a custom `(verdict, ctx) => ...` handler.
+
+### OpenAI, Anthropic, and OpenRouter (`@getmarrow/sdk/tools`)
+
+```ts
+import { governToolExecutor, recordProviderUsage, marrowFromEnv } from '@getmarrow/sdk/tools';
+
+const marrow = marrowFromEnv();
+const runTool = governToolExecutor(marrow, executeMyTool, { onBlocked: 'return_error' });
+const toolResults = await runTool.handleToolCalls(response.choices[0].message.tool_calls); // or Anthropic response.content
+await recordProviderUsage(marrow, response, { provider: 'openrouter' });
+```
+
+Use `governToolMap(marrow, { deploy, queryDb })` to wrap a plain `{ toolName: handler }` object with the same governance and redaction guarantees. `recordProviderUsage()` and `createMarrowStepUsageRecorder()` record only real provider-reported token counts (and OpenRouter `usage.cost`) and skip silently when counts are absent.
 
 ## Guarded Runs
 
@@ -491,7 +526,7 @@ Deadline values are bounded to 1–30 seconds, and high-risk runtime never recei
 | `modelUsage(input)` | Record compact token, cost, and latency counts exposed by the harness |
 | `endSession(autoCommitOpen)` | End the session, optionally auto-committing open decisions |
 
-Exported helpers: `MarrowClient`, `createMarrowClient`, `marrowFromEnv`, `resolveMarrowEnv`, `marrowEvidence`, `readRuntimeGateVerdict`, `classifyMarrowFailure`, `formatHabitLoopCopy`, `MarrowRuntimeGateBlockedError`, and `MarrowLoopRequiredError`. Most public types are exported from the package root. The runtime and workflow-gate request and result types (`MarrowAgentRuntimeRequest`/`Result`, `MarrowWorkflowGateRequest`/`Result`) and the lease, coordination proof packet, and replay comparison types are not; derive them with `Parameters<>` and `Awaited<ReturnType<>>`.
+Exported helpers: `MarrowClient`, `createMarrowClient`, `marrowFromEnv`, `resolveMarrowEnv`, `marrowEvidence`, `readRuntimeGateVerdict`, `classifyMarrowFailure`, `formatHabitLoopCopy`, `MarrowRuntimeGateBlockedError`, `MarrowLoopRequiredError`, `governVercelTools`, `withMarrowGovernance`, `createMarrowStepUsageRecorder`, `governToolExecutor`, `governToolMap`, `recordProviderUsage`, and `isMarrowToolBlockedResult`. Subpath imports are also available at `@getmarrow/sdk/vercel-ai` and `@getmarrow/sdk/tools`. Most public types are exported from the package root. The runtime and workflow-gate request and result types (`MarrowAgentRuntimeRequest`/`Result`, `MarrowWorkflowGateRequest`/`Result`) and the lease, coordination proof packet, and replay comparison types are not; derive them with `Parameters<>` and `Awaited<ReturnType<>>`.
 
 ## Context and Workflow Examples
 

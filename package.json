@@ -4,6 +4,31 @@
   "description": "Runtime control, proof, and fleet intelligence for Node.js AI agents.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./vercel-ai": {
+      "types": "./dist/vercel-ai.d.ts",
+      "default": "./dist/vercel-ai.js"
+    },
+    "./tools": {
+      "types": "./dist/tool-executor.d.ts",
+      "default": "./dist/tool-executor.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "typesVersions": {
+    "*": {
+      "vercel-ai": [
+        "dist/vercel-ai.d.ts"
+      ],
+      "tools": [
+        "dist/tool-executor.d.ts"
+      ]
+    }
+  },
   "scripts": {
     "build": "tsc",
     "test": "npm run build && npm run test:docs && node --test test/*.test.js",

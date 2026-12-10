@@ -13,6 +13,47 @@ export { createMarrowClient, marrowFromEnv } from './factory';
 export { resolveMarrowEnv } from './env';
 export { marrowEvidence } from './evidence-adapters';
 export { MarrowRuntimeGateBlockedError, readRuntimeGateVerdict } from './runtime-gate-verdict';
+export { isMarrowToolBlockedResult } from './adapter-core';
+export type {
+  MarrowToolActionContext,
+  MarrowToolBlockedContext,
+  MarrowToolBlockedResult,
+  MarrowToolGovernanceOptions,
+  MarrowToolOnBlocked,
+} from './adapter-core';
+export {
+  governVercelTools,
+  withMarrowGovernance,
+  createMarrowStepUsageRecorder,
+} from './vercel-ai';
+export type {
+  VercelToolExecutionOptions,
+  VercelToolLike,
+  MarrowVercelToolsOptions,
+  MarrowWithGovernanceOptions,
+  VercelStepUsageLike,
+  VercelStepResultLike,
+  MarrowStepUsageRecorderOptions,
+} from './vercel-ai';
+export {
+  governToolExecutor,
+  governToolMap,
+  recordProviderUsage,
+} from './tool-executor';
+export type {
+  ToolExecutorFn,
+  OpenAIToolCallLike,
+  AnthropicToolUseBlockLike,
+  ProviderToolCallLike,
+  ProviderToolResultMessage,
+  ProviderToolCallResult,
+  HandleToolCallsOptions,
+  GovernedToolExecutor,
+  MarrowToolExecutorOptions,
+  GovernedToolMap,
+  ProviderUsageResponseLike,
+  RecordProviderUsageOptions,
+} from './tool-executor';
 export { verifySignedRecords, GATE_RECEIPT_TYPE, OUTCOME_CLOSE_TYPE, SIGNED_RECORDS_FORMAT, SIGNING_KEYS_PATH, SIGNED_RECORD_FAILURE_CODES } from './signed-records';
 export type { SignedRecordFailureCode, SignedRecordsExpect, SignedRecordsVerdict, VerifiedSignedRecord } from './signed-records';
 export type { MarrowResolvedEnv, MarrowResolveEnvOptions } from './env';

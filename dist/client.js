@@ -537,42 +537,6 @@ function isHighRiskPassiveAction(action, surfaces = []) {
     return /\b(?:deploy|deployment|publish|release|merge|push|migration|migrate|rollback|production|prod|cloudflare|worker|npm|github|secret|token|credential|key|permission|database|db|delete|destroy|revoke|rotate)\b/.test(haystack);
 }
 /**
- * Whether a runtime gate verdict stops a guarded run before execute():
- * - a block stops unless the plan is advisory (enforced: false);
- * - an owner-approval hold stops unless the plan is advisory, or the caller
- *   supplied a server-issued owner approval receipt that the permit must verify;
- * - a degraded verdict stops a high-risk action (a block stays a block);
- * - a verdict the SDK does not recognise stops where the plan enforces the gate;
- * - riskPolicy 'block_high' keeps stopping on expanded risk_gate.allow === false
- *   and on the same condition derived from slim fields.
- * Advisory verdicts, allow, proceed and warn continue unchanged.
- */
-function runtimeVerdictStop(verdict, riskPolicy, ownerApprovalSupplied) {
-    const enforcedOrUnstated = verdict.enforced !== false;
-    if (verdict.degraded && (verdict.decision === 'block'
-        || verdict.decision === 'owner_approval_required'
-        || verdict.decision === 'unknown'
-        || verdict.risk_level === 'high')) {
-        return verdict.decision === 'block' ? 'block' : 'owner_approval_required';
-    }
-    if (verdict.decision === 'block' && enforcedOrUnstated)
-        return 'block';
-    if (verdict.decision === 'owner_approval_required' && enforcedOrUnstated
-        && !(ownerApprovalSupplied && !verdict.authority_unavailable)) {
-        return 'owner_approval_required';
-    }
-    if (verdict.decision === 'unknown' && verdict.enforced === true)
-        return 'block';
-    if (riskPolicy === 'block_high' && verdict.allow === false) {
-        return verdict.decision === 'block'
-            ? 'block'
-            : verdict.decision === 'owner_approval_required'
-                ? 'owner_approval_required'
-                : 'policy';
-    }
-    return null;
-}
-/**
  * A stopped guarded run never relays the server's agent-facing text in its
  * directive: on a block the server's next step (and the intervention copy that
  * quotes it) can read "Continue this exact governed action", on production holds
@@ -1270,7 +1234,7 @@ class MarrowClient {
             // slim shape (this SDK's default) has no risk_gate object.
             const verdict = runtime ? (0, runtime_gate_verdict_1.readRuntimeGateVerdict)(runtime) : null;
             verdictSink.current = verdict;
-            const stop = verdict ? runtimeVerdictStop(verdict, riskPolicy, Boolean(options.ownerApprovalReceiptId)) : null;
+            const stop = verdict ? (0, runtime_gate_verdict_1.runtimeVerdictStop)(verdict, riskPolicy, Boolean(options.ownerApprovalReceiptId)) : null;
             if (runtime && verdict && stop) {
                 this.captureLifecycleEvent({
                     ...lifecycleBase,
@@ -2761,7 +2725,7 @@ class MarrowClient {
             // This read asks for the slim shape, which carries no risk_gate or
             // intervention: pause wherever runGuarded() would stop on the verdict.
             const verdict = (0, runtime_gate_verdict_1.readRuntimeGateVerdict)(data);
-            const verdictStop = runtimeVerdictStop(verdict, 'warn', false);
+            const verdictStop = (0, runtime_gate_verdict_1.runtimeVerdictStop)(verdict, 'warn', false);
             const verdictMessage = verdictStop === 'owner_approval_required'
                 ? (0, runtime_gate_verdict_1.ownerApprovalHoldFromRuntime)(data, verdict).exact_next_action
                 : verdictStop

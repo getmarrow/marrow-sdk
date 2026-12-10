@@ -113,7 +113,7 @@ import type {
   MarrowRuntimeGateVerdict,
 } from './types';
 import { DurableEventSpool, isSafeLifecycleIdentifier, lifecycleWireRecord, sanitizeLifecycleEvent } from './event-spool';
-import { MarrowRuntimeGateBlockedError, ownerApprovalHoldFromRuntime, readRuntimeGateVerdict } from './runtime-gate-verdict';
+import { MarrowRuntimeGateBlockedError, ownerApprovalHoldFromRuntime, readRuntimeGateVerdict, runtimeVerdictStop } from './runtime-gate-verdict';
 
 const DEFAULT_HINT =
   'Tip: log plans, decisions, and outcomes to Marrow so your agent improves over time.';
@@ -711,47 +711,6 @@ function summarizeCommand(command: string): string {
 function isHighRiskPassiveAction(action: string, surfaces: string[] = []): boolean {
   const haystack = `${action} ${surfaces.join(' ')}`.toLowerCase();
   return /\b(?:deploy|deployment|publish|release|merge|push|migration|migrate|rollback|production|prod|cloudflare|worker|npm|github|secret|token|credential|key|permission|database|db|delete|destroy|revoke|rotate)\b/.test(haystack);
-}
-
-/**
- * Whether a runtime gate verdict stops a guarded run before execute():
- * - a block stops unless the plan is advisory (enforced: false);
- * - an owner-approval hold stops unless the plan is advisory, or the caller
- *   supplied a server-issued owner approval receipt that the permit must verify;
- * - a degraded verdict stops a high-risk action (a block stays a block);
- * - a verdict the SDK does not recognise stops where the plan enforces the gate;
- * - riskPolicy 'block_high' keeps stopping on expanded risk_gate.allow === false
- *   and on the same condition derived from slim fields.
- * Advisory verdicts, allow, proceed and warn continue unchanged.
- */
-function runtimeVerdictStop(
-  verdict: MarrowRuntimeGateVerdict,
-  riskPolicy: MarrowGuardedRiskPolicy,
-  ownerApprovalSupplied: boolean,
-): 'block' | 'owner_approval_required' | 'policy' | null {
-  const enforcedOrUnstated = verdict.enforced !== false;
-  if (verdict.degraded && (
-    verdict.decision === 'block'
-    || verdict.decision === 'owner_approval_required'
-    || verdict.decision === 'unknown'
-    || verdict.risk_level === 'high'
-  )) {
-    return verdict.decision === 'block' ? 'block' : 'owner_approval_required';
-  }
-  if (verdict.decision === 'block' && enforcedOrUnstated) return 'block';
-  if (verdict.decision === 'owner_approval_required' && enforcedOrUnstated
-    && !(ownerApprovalSupplied && !verdict.authority_unavailable)) {
-    return 'owner_approval_required';
-  }
-  if (verdict.decision === 'unknown' && verdict.enforced === true) return 'block';
-  if (riskPolicy === 'block_high' && verdict.allow === false) {
-    return verdict.decision === 'block'
-      ? 'block'
-      : verdict.decision === 'owner_approval_required'
-      ? 'owner_approval_required'
-      : 'policy';
-  }
-  return null;
 }
 
 /**

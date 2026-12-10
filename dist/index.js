@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.SIGNED_RECORD_FAILURE_CODES = exports.SIGNING_KEYS_PATH = exports.SIGNED_RECORDS_FORMAT = exports.OUTCOME_CLOSE_TYPE = exports.GATE_RECEIPT_TYPE = exports.verifySignedRecords = exports.readRuntimeGateVerdict = exports.MarrowRuntimeGateBlockedError = exports.marrowEvidence = exports.resolveMarrowEnv = exports.marrowFromEnv = exports.createMarrowClient = exports.formatHabitLoopCopy = exports.classifyMarrowFailure = exports.MarrowLoopRequiredError = exports.MarrowClient = void 0;
+exports.SIGNED_RECORD_FAILURE_CODES = exports.SIGNING_KEYS_PATH = exports.SIGNED_RECORDS_FORMAT = exports.OUTCOME_CLOSE_TYPE = exports.GATE_RECEIPT_TYPE = exports.verifySignedRecords = exports.recordProviderUsage = exports.governToolMap = exports.governToolExecutor = exports.createMarrowStepUsageRecorder = exports.withMarrowGovernance = exports.governVercelTools = exports.isMarrowToolBlockedResult = exports.readRuntimeGateVerdict = exports.MarrowRuntimeGateBlockedError = exports.marrowEvidence = exports.resolveMarrowEnv = exports.marrowFromEnv = exports.createMarrowClient = exports.formatHabitLoopCopy = exports.classifyMarrowFailure = exports.MarrowLoopRequiredError = exports.MarrowClient = void 0;
 const client_1 = require("./client");
 var client_2 = require("./client");
 Object.defineProperty(exports, "MarrowClient", { enumerable: true, get: function () { return client_2.MarrowClient; } });
@@ -23,6 +23,16 @@ Object.defineProperty(exports, "marrowEvidence", { enumerable: true, get: functi
 var runtime_gate_verdict_1 = require("./runtime-gate-verdict");
 Object.defineProperty(exports, "MarrowRuntimeGateBlockedError", { enumerable: true, get: function () { return runtime_gate_verdict_1.MarrowRuntimeGateBlockedError; } });
 Object.defineProperty(exports, "readRuntimeGateVerdict", { enumerable: true, get: function () { return runtime_gate_verdict_1.readRuntimeGateVerdict; } });
+var adapter_core_1 = require("./adapter-core");
+Object.defineProperty(exports, "isMarrowToolBlockedResult", { enumerable: true, get: function () { return adapter_core_1.isMarrowToolBlockedResult; } });
+var vercel_ai_1 = require("./vercel-ai");
+Object.defineProperty(exports, "governVercelTools", { enumerable: true, get: function () { return vercel_ai_1.governVercelTools; } });
+Object.defineProperty(exports, "withMarrowGovernance", { enumerable: true, get: function () { return vercel_ai_1.withMarrowGovernance; } });
+Object.defineProperty(exports, "createMarrowStepUsageRecorder", { enumerable: true, get: function () { return vercel_ai_1.createMarrowStepUsageRecorder; } });
+var tool_executor_1 = require("./tool-executor");
+Object.defineProperty(exports, "governToolExecutor", { enumerable: true, get: function () { return tool_executor_1.governToolExecutor; } });
+Object.defineProperty(exports, "governToolMap", { enumerable: true, get: function () { return tool_executor_1.governToolMap; } });
+Object.defineProperty(exports, "recordProviderUsage", { enumerable: true, get: function () { return tool_executor_1.recordProviderUsage; } });
 var signed_records_1 = require("./signed-records");
 Object.defineProperty(exports, "verifySignedRecords", { enumerable: true, get: function () { return signed_records_1.verifySignedRecords; } });
 Object.defineProperty(exports, "GATE_RECEIPT_TYPE", { enumerable: true, get: function () { return signed_records_1.GATE_RECEIPT_TYPE; } });

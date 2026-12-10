@@ -1,5 +1,6 @@
 import type {
   MarrowAgentRuntimeResult,
+  MarrowGuardedRiskPolicy,
   MarrowOwnerApprovalHold,
   MarrowRuntimeGateVerdict,
   MarrowRuntimeGateVerdictDecision,
@@ -230,6 +231,40 @@ export function ownerApprovalHoldFromRuntime(
 }
 
 /**
+ * Decides whether a runtime gate verdict must stop execution before the action runs.
+ * Advisory verdicts, allow, proceed and warn continue unchanged unless riskPolicy is block_high.
+ */
+export function runtimeVerdictStop(
+  verdict: MarrowRuntimeGateVerdict,
+  riskPolicy: MarrowGuardedRiskPolicy,
+  ownerApprovalSupplied: boolean,
+): 'block' | 'owner_approval_required' | 'policy' | null {
+  const enforcedOrUnstated = verdict.enforced !== false;
+  if (verdict.degraded && (
+    verdict.decision === 'block'
+    || verdict.decision === 'owner_approval_required'
+    || verdict.decision === 'unknown'
+    || verdict.risk_level === 'high'
+  )) {
+    return verdict.decision === 'block' ? 'block' : 'owner_approval_required';
+  }
+  if (verdict.decision === 'block' && enforcedOrUnstated) return 'block';
+  if (verdict.decision === 'owner_approval_required' && enforcedOrUnstated
+    && !(ownerApprovalSupplied && !verdict.authority_unavailable)) {
+    return 'owner_approval_required';
+  }
+  if (verdict.decision === 'unknown' && verdict.enforced === true) return 'block';
+  if (riskPolicy === 'block_high' && verdict.allow === false) {
+    return verdict.decision === 'block'
+      ? 'block'
+      : verdict.decision === 'owner_approval_required'
+      ? 'owner_approval_required'
+      : 'policy';
+  }
+  return null;
+}
+
+/**
  * Typed error for a runtime gate stop: an enforced block (`MARROW_RUNTIME_GATE_BLOCKED`)
  * or a verdict the SDK does not recognise on a plan that enforces the gate
  * (`MARROW_RUNTIME_GATE_UNRECOGNIZED`). runGuarded() returns it on
@@ -246,8 +281,15 @@ export class MarrowRuntimeGateBlockedError extends Error {
 
   constructor(verdict: MarrowRuntimeGateVerdict) {
     const unrecognized = verdict.decision === 'unknown';
+    const hold = verdict.decision === 'owner_approval_required';
     const reason = unrecognized
       ? `Marrow returned a runtime gate verdict this SDK does not recognise (${verdict.server_decision || verdict.enforcement_decision || 'missing or unreadable'}) on a plan that enforces the gate; it is not treated as an allow.`
+      : hold
+      ? verdict.degraded
+        ? 'Marrow could not establish full gate authority for this action. This is not a policy denial, but a high-risk action does not run on a degraded verdict.'
+        : verdict.enforced === false
+        ? 'Marrow returned an owner-approval verdict for this action.'
+        : 'Marrow returned an enforced owner-approval verdict for this action.'
       : verdict.degraded
       ? 'Marrow returned a block verdict while its gate authority was degraded; a block stays a block.'
       : verdict.enforced === false

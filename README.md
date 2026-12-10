@@ -44,7 +44,7 @@ npm install @getmarrow/sdk
 For automatic environment detection and setup, use the universal installer:
 
 ```bash
-npx @getmarrow/install activate
+npx -y @getmarrow/install@latest activate
 ```
 
 The SDK uses the Node.js global `fetch`. Put your key in `MARROW_API_KEY`. With `marrowFromEnv()` it can also come from an owner-only env file; see [Environment](#environment).
@@ -594,6 +594,8 @@ See the [Trust Center](https://getmarrow.ai/trust/) for implemented controls, cu
 ## Documentation
 
 - [Source-of-truth docs](https://getmarrow.ai/docs/)
+- [Hosted Remote MCP](https://getmarrow.ai/docs/#hosted-mcp) - zero-install OAuth 2.1 MCP setup for remote and no-code clients
+- [Proof Verifier](https://getmarrow.ai/verify/) - zero-login Ed25519 proof bundle verifier (pairs with `verifySignedRecords`)
 - [Trust Center](https://getmarrow.ai/trust/)
 - [Status](https://getmarrow.ai/status/)
 - [GitHub](https://github.com/getmarrow/marrow-sdk)

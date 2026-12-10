@@ -2,6 +2,12 @@
 
 Release notes for `@getmarrow/sdk`, newest first. The README documents only the current version; older notes live here. Feature documentation that still applies to the current code has been promoted into the README's permanent sections.
 
+## v3.9.0
+
+- New: Drop-in Vercel AI SDK (`ai` v4/v5/v6) governance adapters (`withMarrowGovernance`, `governVercelTools`, `createMarrowStepUsageRecorder`), also available at `@getmarrow/sdk/vercel-ai`.
+- New: Drop-in OpenAI, Anthropic, and OpenRouter tool and usage adapters (`governToolExecutor` with `.handleToolCalls()`, `governToolMap`, `recordProviderUsage`), also available at `@getmarrow/sdk/tools`.
+- Security & ergonomics: zero new runtime, optional, or peer dependencies; null-prototype tool maps blocking `__proto__`/`constructor`/`prototype` pollution; fail-closed handling on unrecognized runtime verdicts; read-only `must_commit_outcome: false` fast path; bounded secret redaction (credentials, PEM keys, URL userinfo, base64 Bearer tokens); and honest provider-reported token/cost capture without inventing savings.
+
 ## v3.8.1
 
 - README: warn-only plan wording instead of advisory. No code change.

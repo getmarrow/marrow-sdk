@@ -4,7 +4,7 @@
 
 Marrow is the runtime control and proof layer for teams running AI agents. `@getmarrow/sdk` is the Node.js and TypeScript client for that layer: use it when you own the agent process and need pre-action policy gates, owner approvals, proof-backed completion, passive outcome capture, and tenant-scoped fleet learning in code.
 
-**Current version: 3.8.1.** See [What's New in v3.8.1](#whats-new-in-v381). Older release notes are in the [changelog](https://github.com/getmarrow/marrow-sdk/blob/master/CHANGELOG.md).
+**Current version: 3.9.0.** See [What's New in v3.9.0](#whats-new-in-v390). Older release notes are in the [changelog](https://github.com/getmarrow/marrow-sdk/blob/master/CHANGELOG.md).
 
 ## Contents
 
@@ -26,7 +26,7 @@ Marrow is the runtime control and proof layer for teams running AI agents. `@get
 - [Adaptive Policy](#adaptive-policy)
 - [Status, Resilience, and Client Updates](#status-resilience-and-client-updates)
 - [Model-cost usage evidence](#model-cost-usage-evidence)
-- [What's New in v3.8.1](#whats-new-in-v381)
+- [What's New in v3.9.0](#whats-new-in-v390)
 - [Configuration](#configuration)
 - [API Reference](#api-reference)
 - [Context and Workflow Examples](#context-and-workflow-examples)
@@ -431,15 +431,11 @@ Passive JSON fetch capture recognizes exact official HTTPS model endpoints (Open
 
 Streaming/SSE usage is not captured by this JSON path. Use an explicit usage adapter with authoritative final usage for streaming hosts. Proxies and unsupported endpoints do not acquire first-party billing proof from the response shape. Capturing one call does not prove complete account usage, Marrow overhead, baseline comparability or savings. Unknown facts may therefore leave dashboard costs partial or unavailable and savings pending.
 
-## What's New in v3.8.1
+## What's New in v3.9.0
 
-3.8.1 changes README wording only; the code is the same as 3.8.0, whose changes follow.
-
-- New: `governanceChain(gateReceiptId)` reads the chain for one gate receipt: the attempted action, Marrow's decision, the owner approval and the recorded outcome. It only reads; the chain is a record of what happened, never a permission.
-- New: `signedReceiptExport(receiptId)` returns the signed export answer as exact text (`answerText`), so it can be saved and checked later. Keep it as served: do not parse and re-write it, because a changed byte fails the signature check.
-- New: `signingKeys()` reads Marrow's published signing keys from `/.well-known/marrow-signing-keys.json`. No key is sent.
-- New: `verifySignedRecords(answerText, keys, { account_id, environment })` checks a saved signed export offline against a saved key list, with no network call. It answers `ok` plus fixed failure codes, the values of the exported `SIGNED_RECORD_FAILURE_CODES` (for example `signature`, `kid_unknown`, `account`, `environment` and `record_type`). Unknown record types fail: a record type it does not know fails, never passes. The account and environment always come from you, never from the answer.
-- What a pass means: the records are the ones Marrow signed at export with a listed key, for that account and environment. It is evidence, not a certification: it does not show that the action was safe or that no record is missing. A key list read from the same server that served the export is not independent; keep your own saved copy.
+- New: Drop-in Vercel AI SDK (`ai` v4/v5/v6) governance adapters (`withMarrowGovernance`, `governVercelTools`, `createMarrowStepUsageRecorder`) exported from `@getmarrow/sdk` and `@getmarrow/sdk/vercel-ai`.
+- New: Drop-in OpenAI, Anthropic, and OpenRouter tool and usage adapters (`governToolExecutor` with `.handleToolCalls()`, `governToolMap`, `recordProviderUsage`) exported from `@getmarrow/sdk` and `@getmarrow/sdk/tools`.
+- Zero new runtime, optional, or peer dependencies: structurally typed adapters reuse Marrow's runtime gate, fail closed on unrecognized verdicts, skip commits for read-only `must_commit_outcome: false` calls, redact secrets and bound payloads before dispatch, and record only real provider-reported usage counts.
 
 Older release notes: [changelog](https://github.com/getmarrow/marrow-sdk/blob/master/CHANGELOG.md).
 

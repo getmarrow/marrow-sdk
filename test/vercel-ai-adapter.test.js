@@ -638,3 +638,166 @@ test('createMarrowStepUsageRecorder forwards real v4/v5/v6 token counts and skip
     await stub.close();
   }
 });
+
+test('governVercelTools uses null-prototype map and skips __proto__, constructor, prototype, and inherited toString', async () => {
+  const stub = await startStubServer(() => ({
+    body: {
+      data: {
+        ok: true,
+        decision: 'allow',
+        risk_level: 'low',
+        completion_contract: { must_commit_outcome: false },
+      },
+    },
+  }));
+
+  try {
+    const client = makeClient(stub.baseUrl);
+    const malicious = Object.create(null);
+    malicious.safeTool = { execute: async () => 'safe-ok' };
+    malicious.__proto__ = { execute: async () => 'polluted' };
+    malicious.constructor = { execute: async () => 'ctor-bypass' };
+    malicious.prototype = { execute: async () => 'proto-bypass' };
+
+    const governed = governVercelTools(client, malicious);
+    assert.equal(Object.getPrototypeOf(governed), null);
+    assert.equal(governed.__proto__, undefined);
+    assert.equal(governed.constructor, undefined);
+    assert.equal(governed.prototype, undefined);
+    assert.equal(governed.toString, undefined);
+    assert.equal(({}).polluted, undefined);
+    assert.equal(await governed.safeTool.execute({}), 'safe-ok');
+  } finally {
+    await stub.close();
+  }
+});
+
+test('governVercelTools fails closed on unrecognized runtime decision and bare malformed runtime payload', async () => {
+  let payload = { ok: true, decision: 'future_block_decision' };
+  const stub = await startStubServer((req) => {
+    if (req.url === '/v1/agent/runtime') {
+      return { body: { data: payload } };
+    }
+    throw new Error(`Unexpected path when failing closed: ${req.url}`);
+  });
+
+  try {
+    const client = makeClient(stub.baseUrl);
+    let ran = 0;
+    const baseTools = {
+      riskyOp: {
+        execute: async () => {
+          ran += 1;
+          return 'executed';
+        },
+      },
+    };
+
+    const throwTools = governVercelTools(client, baseTools);
+    const returnErrTools = governVercelTools(client, baseTools, { onBlocked: 'return_error' });
+
+    // 1. Unrecognized future decision string -> fail closed (throw + return_error)
+    payload = { ok: true, decision: 'future_block_decision' };
+    await assert.rejects(
+      () => throwTools.riskyOp.execute({ target: 'prod' }),
+      (err) => {
+        assert.ok(err instanceof MarrowRuntimeGateBlockedError);
+        assert.equal(err.code, 'MARROW_RUNTIME_GATE_UNRECOGNIZED');
+        assert.equal(err.verdict.decision, 'unknown');
+        return true;
+      },
+    );
+    const errRes = await returnErrTools.riskyOp.execute({ target: 'prod' });
+    assert.equal(errRes.blocked, true);
+    assert.equal(errRes.decision, 'unknown');
+    assert.equal(ran, 0);
+
+    // 2. Bare malformed payload { ok: true } -> fail closed
+    payload = { ok: true };
+    await assert.rejects(
+      () => throwTools.riskyOp.execute({ target: 'prod' }),
+      (err) => {
+        assert.ok(err instanceof MarrowRuntimeGateBlockedError);
+        assert.equal(err.code, 'MARROW_RUNTIME_GATE_UNRECOGNIZED');
+        assert.equal(err.verdict.decision, 'unknown');
+        return true;
+      },
+    );
+    assert.equal(ran, 0);
+
+    // 3. Explicit advisory unknown runs under warn, fails closed under block_high
+    payload = { ok: true, decision: 'future_advisory_decision', risk_gate_enforced: false, completion_contract: { must_commit_outcome: false } };
+    const blockHighTools = governVercelTools(client, baseTools, { riskPolicy: 'block_high' });
+    await assert.rejects(
+      () => blockHighTools.riskyOp.execute({ target: 'prod' }),
+      (err) => err instanceof MarrowRuntimeGateBlockedError && err.code === 'MARROW_RUNTIME_GATE_UNRECOGNIZED',
+    );
+    assert.equal(ran, 0);
+    assert.equal(await throwTools.riskyOp.execute({ target: 'prod' }), 'executed');
+    assert.equal(ran, 1);
+  } finally {
+    await stub.close();
+  }
+});
+
+test('governVercelTools redacts truncated PEM keys, URL userinfo, base64 Bearer/Token padding, and prevents __proto__ mutation in args', async () => {
+  const stub = await startStubServer(() => ({
+    body: {
+      data: {
+        ok: true,
+        decision: 'allow',
+        risk_level: 'low',
+        completion_contract: { must_commit_outcome: false },
+      },
+    },
+  }));
+
+  try {
+    const client = makeClient(stub.baseUrl);
+    const governed = governVercelTools(client, {
+      sendPayload: { execute: async () => 'ok' },
+    });
+
+    const truncatedPem = ['-----BEGIN RSA ', 'PRIVATE KEY-----\nMIIEpAIBAAKCAQEA7secretKeyMaterialTruncated'].join('');
+    const dbUrl = ['postgres://', 'dbadmin', ':', 's3cr3tPassWord', '@prod-db.internal:5432/app'].join('');
+    const safeUrl = 'https://api.example.com/v1/users/alice@example.com';
+    const b64Bearer = `Bearer ${'YWJjZGVmZ2hpamts=='}`;
+    const b64Token = `Token ${'dGVzdHRva2VuMTIz='}`;
+    const protoPayload = JSON.parse('{"__proto__":{"polluted":true},"constructor":{"bad":1},"prototype":{"x":2},"safe":"kept"}');
+
+    await governed.sendPayload.execute({
+      pem: truncatedPem,
+      db: dbUrl,
+      safeUrl,
+      authHeader: b64Bearer,
+      tokHeader: b64Token,
+      nested: protoPayload,
+    });
+
+    const raw = stub.requests[0].rawBody;
+    const summary = stub.requests[0].body.context.args_summary;
+
+    // 1. Truncated PEM key redacted completely to end of string
+    assert.equal(summary.pem, '[REDACTED_PRIVATE_KEY]');
+    assert.ok(!raw.includes('secretKeyMaterialTruncated'));
+
+    // 2. URL userinfo redacted; non-userinfo email path preserved
+    assert.equal(summary.db, 'postgres://[REDACTED]@prod-db.internal:5432/app');
+    assert.ok(!raw.includes('s3cr3tPassWord'));
+    assert.equal(summary.safeUrl, safeUrl);
+
+    // 3. Base64 Bearer/Token trailing = / == fully redacted
+    assert.equal(summary.authHeader, 'Bearer [REDACTED]');
+    assert.equal(summary.tokHeader, 'Token [REDACTED]');
+    assert.ok(!raw.includes('=='));
+    assert.ok(!raw.includes('YWJjZGVmZ2hpamts'));
+    assert.ok(!raw.includes('dGVzdHRva2VuMTIz'));
+
+    // 4. Prototype keys dropped from nested args and Object.prototype untouched
+    assert.deepEqual(Object.keys(summary.nested), ['safe']);
+    assert.equal(summary.nested.safe, 'kept');
+    assert.equal(({}).polluted, undefined);
+  } finally {
+    await stub.close();
+  }
+});

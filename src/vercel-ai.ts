@@ -3,6 +3,7 @@ import { marrowFromEnv } from './factory';
 import {
   executeGovernedTool,
   firstValidTokenCount,
+  isForbiddenToolKey,
   isMarrowToolBlockedResult,
   redactToolText,
   safeUsageLabel,
@@ -74,9 +75,12 @@ export function governVercelTools<T extends Record<string, VercelToolLike>>(
   tools: T,
   options: MarrowVercelToolsOptions = {},
 ): T {
-  const governed: Record<string, VercelToolLike> = {};
+  const governed = Object.create(null) as Record<string, VercelToolLike>;
 
   for (const [toolName, tool] of Object.entries(tools)) {
+    if (isForbiddenToolKey(toolName)) {
+      continue;
+    }
     if (!tool || typeof tool !== 'object' || typeof tool.execute !== 'function') {
       governed[toolName] = tool;
       continue;

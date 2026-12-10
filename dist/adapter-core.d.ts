@@ -1,6 +1,7 @@
 import { type MarrowClient } from './client';
 import { MarrowRuntimeGateBlockedError } from './runtime-gate-verdict';
 import type { MarrowAgentRuntimeResult, MarrowDecisionBriefRole, MarrowGovernanceProject, MarrowGuardedRiskPolicy, MarrowOwnerApprovalHold, MarrowRuntimeGateVerdict, MarrowRuntimeGateVerdictDecision, MarrowWorkflowGateRiskTolerance } from './types';
+export declare function isForbiddenToolKey(key: string): boolean;
 /**
  * Structured return value emitted when a governed tool is blocked or held
  * and `onBlocked: 'return_error'` is configured.

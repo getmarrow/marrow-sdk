@@ -158,8 +158,11 @@ function governToolExecutor(client, executor, options = {}) {
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function governToolMap(client, handlers, options = {}) {
-    const governed = {};
+    const governed = Object.create(null);
     for (const [toolName, handler] of Object.entries(handlers)) {
+        if ((0, adapter_core_1.isForbiddenToolKey)(toolName)) {
+            continue;
+        }
         if (typeof handler !== 'function') {
             governed[toolName] = handler;
             continue;

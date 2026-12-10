@@ -3,6 +3,7 @@ import { marrowFromEnv } from './factory';
 import {
   executeGovernedTool,
   firstValidTokenCount,
+  isForbiddenToolKey,
   isMarrowToolBlockedResult,
   redactToolText,
   safeUsageLabel,
@@ -295,9 +296,12 @@ export function governToolMap<T extends Record<string, (...args: any[]) => any>>
   handlers: T,
   options: MarrowToolExecutorOptions = {},
 ): GovernedToolMap<T> {
-  const governed: Record<string, unknown> = {};
+  const governed = Object.create(null) as Record<string, unknown>;
 
   for (const [toolName, handler] of Object.entries(handlers)) {
+    if (isForbiddenToolKey(toolName)) {
+      continue;
+    }
     if (typeof handler !== 'function') {
       governed[toolName] = handler;
       continue;

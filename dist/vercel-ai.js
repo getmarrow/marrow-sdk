@@ -15,8 +15,11 @@ Object.defineProperty(exports, "MarrowRuntimeGateBlockedError", { enumerable: tr
  * and outcome closeout while preserving every tool property untouched.
  */
 function governVercelTools(client, tools, options = {}) {
-    const governed = {};
+    const governed = Object.create(null);
     for (const [toolName, tool] of Object.entries(tools)) {
+        if ((0, adapter_core_1.isForbiddenToolKey)(toolName)) {
+            continue;
+        }
         if (!tool || typeof tool !== 'object' || typeof tool.execute !== 'function') {
             governed[toolName] = tool;
             continue;

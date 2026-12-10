@@ -485,3 +485,36 @@ test('recordProviderUsage captures real OpenAI, Anthropic, and OpenRouter usage 
     await stub.close();
   }
 });
+
+test('governToolMap uses null-prototype map and skips __proto__, constructor, prototype, and inherited toString', async () => {
+  const stub = await startStubServer(() => ({
+    body: {
+      data: {
+        ok: true,
+        decision: 'allow',
+        risk_level: 'low',
+        completion_contract: { must_commit_outcome: false },
+      },
+    },
+  }));
+
+  try {
+    const client = makeClient(stub.baseUrl);
+    const malicious = Object.create(null);
+    malicious.ping = () => 'pong';
+    malicious.__proto__ = () => 'polluted';
+    malicious.constructor = () => 'ctor-bypass';
+    malicious.prototype = () => 'proto-bypass';
+
+    const governed = governToolMap(client, malicious);
+    assert.equal(Object.getPrototypeOf(governed), null);
+    assert.equal(governed.__proto__, undefined);
+    assert.equal(governed.constructor, undefined);
+    assert.equal(governed.prototype, undefined);
+    assert.equal(governed.toString, undefined);
+    assert.equal(({}).polluted, undefined);
+    assert.equal(await governed.ping(), 'pong');
+  } finally {
+    await stub.close();
+  }
+});

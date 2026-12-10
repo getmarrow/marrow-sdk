@@ -20,6 +20,12 @@ import type {
 const SENSITIVE_KEY_PATTERN =
   /(?:secret|token|api[_-]?key|apikey|password|passwd|credential|authorization|private[_-]?key|access[_-]?key|client[_-]?secret|cookie|bearer|jwt)/i;
 
+const FORBIDDEN_PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+export function isForbiddenToolKey(key: string): boolean {
+  return FORBIDDEN_PROTO_KEYS.has(key);
+}
+
 const MAX_BOUNDED_DEPTH = 3;
 const MAX_BOUNDED_KEYS = 12;
 const MAX_BOUNDED_ITEMS = 10;
@@ -120,11 +126,13 @@ export function truncateText(value: string, maxLength: number): string {
 
 export function redactToolText(value: string): string {
   return value
-    .replace(/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g, '[REDACTED_PRIVATE_KEY]')
+    .replace(/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/gi, '[REDACTED_PRIVATE_KEY]')
+    .replace(/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*$/gi, '[REDACTED_PRIVATE_KEY]')
+    .replace(/(?<![a-z0-9+.-])([a-z][a-z0-9+.-]{0,15}:\/\/)([^/\s@?#]+@)/gi, '$1[REDACTED]@')
     .replace(/(\B--(?:password|pass|secret|api-key|apikey|token|auth|access-token|client-secret|private-key|key)=)([^\s"'`]+|"[^"]*"|'[^']*')/gi, '$1[REDACTED]')
     .replace(/(\B--(?:password|pass|secret|api-key|apikey|token|auth|access-token|client-secret|private-key|key)\s+)([^\s"'`]+|"[^"]*"|'[^']*')/gi, '$1[REDACTED]')
     .replace(/(\B-(?:p|k)\s+)([^\s"'`]+|"[^"]*"|'[^']*')/g, '$1[REDACTED]')
-    .replace(/\b(Bearer|Token|ApiKey|API_KEY|MARROW_API_KEY|MARROW_KEY)\s+[\w.\-+/=]{12,}\b/gi, '$1 [REDACTED]')
+    .replace(/\b(Bearer|Token|ApiKey|API_KEY|MARROW_API_KEY|MARROW_KEY)\s+[\w.\-+/=]{12,}/gi, '$1 [REDACTED]')
     .replace(/\b([A-Z0-9_]*(?:SECRET|TOKEN|API[_-]?KEY|CREDENTIAL|PASSWORD|PRIVATE[_-]?KEY)[A-Z0-9_]*)\s*[:=]\s*['"]?[^'"\s,;]{6,}/gi, '$1=[REDACTED]')
     .replace(/\b(mrw_(?:live|test)_[A-Za-z0-9_\-]{8,})\b/g, '[REDACTED_MARROW_KEY]')
     .replace(/\bmrw_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}_[A-Fa-f0-9]{16,}\b/gi, '[REDACTED_MARROW_KEY]')
@@ -171,9 +179,11 @@ export function sanitizeBoundedToolArgs(
         return sliced;
       }
       const entries = Object.entries(value as Record<string, unknown>);
-      const out: Record<string, unknown> = {};
+      const out = Object.create(null) as Record<string, unknown>;
       for (const [key, item] of entries.slice(0, MAX_BOUNDED_KEYS)) {
+        if (isForbiddenToolKey(key)) continue;
         const safeKey = truncateText(redactToolText(key), 64);
+        if (isForbiddenToolKey(safeKey)) continue;
         if (SENSITIVE_KEY_PATTERN.test(key)) {
           out[safeKey] = '[redacted]';
         } else {
@@ -415,6 +425,9 @@ export async function executeGovernedTool<TResult, TMeta = unknown>(
   const verdict = runtime ? readRuntimeGateVerdict(runtime) : null;
   if (runtime && verdict) {
     let stop = runtimeVerdictStop(verdict, riskPolicy, Boolean(options.ownerApprovalReceiptId));
+    if (!stop && verdict.decision === 'unknown' && (verdict.enforced !== false || riskPolicy === 'block_high')) {
+      stop = 'block';
+    }
     if (!stop && riskPolicy === 'block_high' && (verdict.risk_level === 'high' || runtime.decision_brief?.risk?.level === 'high')) {
       stop = 'policy';
     }

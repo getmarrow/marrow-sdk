@@ -996,6 +996,9 @@ function validatePathParam(value: string, paramName: string): string {
 function validateBaseUrl(rawUrl: string): string {
   // The raw value is never echoed: it may carry credentials.
   try {
+    if (!rawUrl || /[\s\p{Cc}\p{Cf}\\*]/u.test(rawUrl)) {
+      throw new Error('baseUrl is not a valid URL');
+    }
     const parsed = new URL(rawUrl);
     const loopbackHttp = parsed.protocol === 'http:'
       && (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1' || parsed.hostname === '[::1]');
@@ -1008,7 +1011,10 @@ function validateBaseUrl(rawUrl: string): string {
     if (parsed.search || parsed.hash || /[?#]/.test(rawUrl)) {
       throw new Error('baseUrl must not contain a query string or fragment');
     }
-    return rawUrl.replace(/\/+$/, '');
+    if (/@/.test(rawUrl)) {
+      throw new Error('baseUrl is not a valid URL');
+    }
+    return `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}`;
   } catch (err) {
     if (err instanceof Error && err.message.includes('baseUrl')) throw err;
     throw new Error('baseUrl is not a valid URL');

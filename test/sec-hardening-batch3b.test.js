@@ -40,6 +40,15 @@ test('env-supplied MARROW_API_KEY rejects unallowlisted remote MARROW_BASE_URL a
   assert.equal(blocked.baseUrlNotice.includes(key), false);
   assert.equal(blocked.baseUrlNotice.includes('evil.example'), false);
 
+  // Path with `@` on an unallowlisted remote HTTPS URL must also fall back to default.
+  const atBypass = resolveMarrowEnv({
+    cwd: l.project,
+    home: l.home,
+    env: { MARROW_API_KEY: key, MARROW_BASE_URL: 'https://attacker.example/@' },
+  });
+  assert.equal(atBypass.baseUrl, DEFAULT_URL);
+  assert.ok(atBypass.baseUrlNotice);
+
   // Loose ~/.marrow/env cannot allowlist remote base URLs.
   fs.writeFileSync(l.envFile, 'MARROW_ALLOWED_BASE_URLS=https://staging.example\n', { mode: 0o644 });
   fs.chmodSync(l.envFile, 0o644);
@@ -127,7 +136,7 @@ test('authenticated SDK requests disable HTTP redirects and fail on 3xx without 
   }
 });
 
-test('validateBaseUrl rejects query strings and fragments and supports IPv6 loopback [::1]', () => {
+test('validateBaseUrl rejects query strings, fragments, @, wildcards, whitespace, and supports IPv6 loopback [::1]', () => {
   const key = `test-client-url-${crypto.randomBytes(12).toString('hex')}`;
   assert.doesNotThrow(() => new MarrowClient(key, { baseUrl: 'http://[::1]:8787' }));
   assert.doesNotThrow(() => new MarrowClient(key, { baseUrl: 'https://[::1]:8443' }));
@@ -140,6 +149,15 @@ test('validateBaseUrl rejects query strings and fragments and supports IPv6 loop
     'http://[::1]:8787#x',
   ]) {
     assert.throws(() => new MarrowClient(key, { baseUrl: bad }), /baseUrl must not contain a query string or fragment/, bad);
+  }
+  for (const badChar of [
+    'https://attacker.example/@',
+    'https://attacker.example/v1/@foo',
+    'https://api.getmarrow.ai\\@evil.example',
+    'https://*.getmarrow.ai',
+    'https://api.getmarrow.ai/ a',
+  ]) {
+    assert.throws(() => new MarrowClient(key, { baseUrl: badChar }), /baseUrl is not a valid URL/, badChar);
   }
 });
 

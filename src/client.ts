@@ -997,12 +997,16 @@ function validateBaseUrl(rawUrl: string): string {
   // The raw value is never echoed: it may carry credentials.
   try {
     const parsed = new URL(rawUrl);
-    const loopbackHttp = parsed.protocol === 'http:' && (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
+    const loopbackHttp = parsed.protocol === 'http:'
+      && (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1' || parsed.hostname === '[::1]');
     if (parsed.protocol !== 'https:' && !loopbackHttp) {
       throw new Error('baseUrl must use HTTPS (except localhost for development)');
     }
     if (parsed.username || parsed.password) {
       throw new Error('baseUrl must not contain a user name or password');
+    }
+    if (parsed.search || parsed.hash || /[?#]/.test(rawUrl)) {
+      throw new Error('baseUrl must not contain a query string or fragment');
     }
     return rawUrl.replace(/\/+$/, '');
   } catch (err) {
@@ -4691,6 +4695,7 @@ export class MarrowClient {
       method,
       headers,
       body: body ? JSON.stringify(body) : undefined,
+      redirect: 'manual',
       signal: controller.signal,
     }).catch((error) => {
       const failure = classifyMarrowFailure(error);
@@ -4708,6 +4713,10 @@ export class MarrowClient {
     ]).finally(() => {
       if (timeout) clearTimeout(timeout);
     });
+
+    if (res.status >= 300 && res.status < 400) {
+      throw new MarrowHttpError(res.status, res.statusText || 'Redirect', 'HTTP redirects are disabled for authenticated Marrow requests');
+    }
 
     if (!res.ok) {
       let errorDetail = 'Unknown error';

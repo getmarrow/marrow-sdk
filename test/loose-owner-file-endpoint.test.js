@@ -113,11 +113,13 @@ test('the process environment cannot allowlist its own URL for a loose owner fil
   assert.ok(resolved.baseUrlNotice);
 });
 
-test('unchanged: an owner-only file, an env key, and a project-file key (round 2) keep their answers', { skip: process.platform === 'win32' }, () => {
+test('unchanged: an owner-only file, an env key (with owner allowlist), and a project-file key (round 2) keep their answers', { skip: process.platform === 'win32' }, () => {
   const owner = layout('owner');
   write(owner.envFile, [`MARROW_API_KEY=${dummyKey('owner')}`]);
   assert.equal(resolveIn(owner, { MARROW_BASE_URL: EVIL }).baseUrl, DEFAULT_URL);
   const envKey = layout('envkey');
+  assert.equal(resolveIn(envKey, { MARROW_API_KEY: dummyKey('env'), MARROW_BASE_URL: STAGING }).baseUrl, DEFAULT_URL);
+  write(envKey.envFile, [`MARROW_ALLOWED_BASE_URLS=${STAGING}`]);
   assert.equal(resolveIn(envKey, { MARROW_API_KEY: dummyKey('env'), MARROW_BASE_URL: STAGING }).baseUrl, STAGING);
   const project = layout('project');
   write(path.join(project.project, '.env'), [`MARROW_API_KEY=${dummyKey('project')}`]);

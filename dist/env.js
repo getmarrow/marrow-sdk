@@ -38,6 +38,7 @@ const fs = __importStar(require("fs"));
 const os = __importStar(require("os"));
 const path = __importStar(require("path"));
 const DEFAULT_BASE_URL = 'https://api.getmarrow.ai';
+const MAX_ENV_FILE_BYTES = 1024 * 1024;
 const ALLOWED_ENV_KEYS = new Set([
     'MARROW_API_KEY',
     'MARROW_KEY',
@@ -213,10 +214,70 @@ function readTrustedOwnerEnvFile(filePath, home) {
         fs.closeSync(fd);
     }
 }
+function ownerAllowedOriginsForEnvKey(home) {
+    const origins = new Set();
+    for (const filePath of [path.join(home, '.marrow', 'env'), path.join(home, '.marrow', 'env.local')]) {
+        const values = readTrustedOwnerEnvFile(filePath, home);
+        if (!values)
+            continue;
+        const named = parseKeyTarget(values.MARROW_BASE_URL);
+        if (named)
+            origins.add(named.origin);
+        for (const origin of allowedOrigins(values.MARROW_ALLOWED_BASE_URLS))
+            origins.add(origin);
+    }
+    return origins;
+}
+function envKeyBaseUrl(env, home) {
+    const candidate = String(env.MARROW_BASE_URL || '').trim();
+    if (!candidate)
+        return { baseUrl: DEFAULT_BASE_URL };
+    const target = parseKeyTarget(candidate);
+    if (target && target.origin === new URL(DEFAULT_BASE_URL).origin && isRootPath(target)) {
+        return { baseUrl: DEFAULT_BASE_URL };
+    }
+    if (target && LOOPBACK_HOSTS.has(target.hostname)) {
+        return { baseUrl: `${target.origin}${target.pathname.replace(/\/+$/, '')}` };
+    }
+    if (target && ownerAllowedOriginsForEnvKey(home).has(target.origin)) {
+        return { baseUrl: `${target.origin}${target.pathname.replace(/\/+$/, '')}` };
+    }
+    return {
+        baseUrl: DEFAULT_BASE_URL,
+        notice: 'ignored MARROW_BASE_URL from the process environment: non-default remote endpoints require listing the URL in MARROW_ALLOWED_BASE_URLS in an owner-only ~/.marrow/env',
+    };
+}
 function parseEnvFile(filePath) {
-    if (!fs.existsSync(filePath))
+    const flags = fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK || 0);
+    let fd;
+    try {
+        fd = fs.openSync(filePath, flags);
+    }
+    catch {
         return {};
-    return parseEnvText(fs.readFileSync(filePath, 'utf8'));
+    }
+    try {
+        const stat = fs.fstatSync(fd);
+        if (!stat.isFile() || stat.size > MAX_ENV_FILE_BYTES)
+            return {};
+        const buffer = Buffer.alloc(stat.size + 1);
+        let length = 0;
+        while (length < buffer.length) {
+            const read = fs.readSync(fd, buffer, length, buffer.length - length, null);
+            if (read <= 0)
+                break;
+            length += read;
+        }
+        if (length > stat.size)
+            return {};
+        return parseEnvText(buffer.subarray(0, length).toString('utf8'));
+    }
+    catch {
+        return {};
+    }
+    finally {
+        fs.closeSync(fd);
+    }
 }
 function parseEnvText(raw) {
     const values = {};
@@ -276,9 +337,11 @@ function resolveMarrowEnv(options = {}) {
     const direct = pickAgentKey(env);
     const loadedFiles = [];
     if (direct.key) {
+        const target = envKeyBaseUrl(env, home);
         return {
             apiKey: direct.key,
-            baseUrl: env.MARROW_BASE_URL || DEFAULT_BASE_URL,
+            baseUrl: target.baseUrl,
+            ...(target.notice ? { baseUrlNotice: target.notice } : {}),
             agentId: env.MARROW_FLEET_AGENT_ID || env.MARROW_AGENT_ID,
             sessionId: env.MARROW_SESSION_ID,
             source: direct.source,

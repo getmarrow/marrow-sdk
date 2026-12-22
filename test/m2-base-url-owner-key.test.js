@@ -80,16 +80,29 @@ test('owner key + owner-allowlisted URL: kept', () => {
   assert.equal(resolveIn(l, { MARROW_BASE_URL: 'https://three.example' }).baseUrl, DEFAULT_URL);
 });
 
-test('env key + env URL: unchanged, whatever the URL is', () => {
+test('env key + env URL: loopback and default are kept; remote endpoints require an owner-only allowlist', () => {
   const l = layout('env-key');
   const key = dummyKey('env');
   write(l.envFile, [`MARROW_API_KEY=${dummyKey('owner')}`]);
-  for (const url of ['https://attacker.example', 'http://[::1]:8787', 'http://127.0.0.1:9', 'HTTPS://API.GETMARROW.AI']) {
+  for (const [url, expected] of [
+    ['http://[::1]:8787', 'http://[::1]:8787'],
+    ['http://127.0.0.1:9', 'http://127.0.0.1:9'],
+    ['HTTPS://API.GETMARROW.AI', DEFAULT_URL],
+  ]) {
     const resolved = resolveIn(l, { MARROW_API_KEY: key, MARROW_BASE_URL: url });
     assert.equal(resolved.apiKey, key, 'both keys present: the environment key keeps its precedence');
-    assert.equal(resolved.baseUrl, url);
+    assert.equal(resolved.baseUrl, expected);
     assert.equal(resolved.baseUrlNotice, undefined);
   }
+  const rejected = resolveIn(l, { MARROW_API_KEY: key, MARROW_BASE_URL: 'https://attacker.example' });
+  assert.equal(rejected.apiKey, key);
+  assert.equal(rejected.baseUrl, DEFAULT_URL);
+  assert.match(rejected.baseUrlNotice, /^ignored MARROW_BASE_URL from the process environment/);
+  write(l.envFile, [`MARROW_API_KEY=${dummyKey('owner')}`, 'MARROW_ALLOWED_BASE_URLS=https://staging.example']);
+  const allowed = resolveIn(l, { MARROW_API_KEY: key, MARROW_BASE_URL: 'https://staging.example' });
+  assert.equal(allowed.apiKey, key);
+  assert.equal(allowed.baseUrl, 'https://staging.example');
+  assert.equal(allowed.baseUrlNotice, undefined);
 });
 
 test('the file that supplies the key is the file whose allowlist counts (env key, env.local allowlist)', () => {
@@ -209,9 +222,17 @@ test('marrowFromEnv: owner key + owner-allowlisted env URL sends the key to that
   });
 });
 
-test('marrowFromEnv: env key + env URL goes to the env URL (the fleet path is unchanged)', async () => {
+test('marrowFromEnv: env key + owner-allowlisted env URL goes to that URL, while unallowlisted remote URL falls back to default', async () => {
   const l = layout('factory-env');
   const key = dummyKey('env');
+  await withProcess(l, { MARROW_API_KEY: key, MARROW_BASE_URL: 'https://attacker.example' }, async ({ requests, warnings }) => {
+    const client = marrowFromEnv({ cwd: l.project });
+    await client.quickStatus().catch(() => undefined);
+    assert.ok(requests.length > 0);
+    assert.ok(requests.every((request) => request.url.startsWith(`${DEFAULT_URL}/`)));
+    assert.ok(warnings.some((line) => line.includes('ignored MARROW_BASE_URL')));
+  });
+  write(l.envFile, ['MARROW_ALLOWED_BASE_URLS=https://staging.example']);
   await withProcess(l, { MARROW_API_KEY: key, MARROW_BASE_URL: 'https://staging.example' }, async ({ requests }) => {
     const client = marrowFromEnv({ cwd: l.project });
     await client.quickStatus().catch(() => undefined);
@@ -264,11 +285,13 @@ test('library: a non-loopback http URL throws before any connection; a 127.0.0.1
     for (const url of [`http://0.0.0.0:${port}`, `http://127.0.0.1.nip.io:${port}`, `http://localhost.attacker.example:${port}`]) {
       assert.throws(() => new MarrowClient(key, { baseUrl: url }), /baseUrl must use HTTPS/);
     }
-    // The resolver hands an environment key's URL on unchanged; the client is what refuses it.
+    // The resolver also ignores non-loopback http URLs for an environment key, falling back to default;
+    // and passing an unsafe URL directly to MarrowClient throws before any socket connection.
     const l = layout('listener');
     const resolved = resolveIn(l, { MARROW_API_KEY: key, MARROW_BASE_URL: `http://0.0.0.0:${port}` });
-    assert.equal(resolved.baseUrl, `http://0.0.0.0:${port}`);
-    assert.throws(() => new MarrowClient(resolved.apiKey, { baseUrl: resolved.baseUrl }), /baseUrl must use HTTPS/);
+    assert.equal(resolved.baseUrl, DEFAULT_URL);
+    assert.ok(resolved.baseUrlNotice);
+    assert.throws(() => new MarrowClient(resolved.apiKey, { baseUrl: `http://0.0.0.0:${port}` }), /baseUrl must use HTTPS/);
     // An owner-file key never reaches that URL at all: it is not on the allowlist, and an http non-loopback allowlist entry is skipped.
     write(l.envFile, [`MARROW_API_KEY=${dummyKey('owner')}`, `MARROW_ALLOWED_BASE_URLS=http://0.0.0.0:${port}`]);
     assert.equal(resolveIn(l, { MARROW_BASE_URL: `http://0.0.0.0:${port}` }).baseUrl, DEFAULT_URL);

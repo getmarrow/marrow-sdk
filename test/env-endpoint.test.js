@@ -247,8 +247,11 @@ test('aliases: MARROW_KEY reads the key; other URL names are never read from fil
   assert.ok(resolveIn(l).baseUrlNotice);
 });
 
-test('process env override is honoured (key in env, and key in project file)', () => {
+test('process env override is honoured when allowlisted (key in env) or for a project-file key', () => {
   const l = layout();
+  // Unallowlisted remote URL is ignored for an env key; owner-only ~/.marrow/env allowlist permits it.
+  assert.equal(resolveIn(l, { MARROW_API_KEY: dummyKey(), MARROW_BASE_URL: STAGING }).baseUrl, OFFICIAL);
+  write(path.join(l.home, '.marrow', 'env'), [`MARROW_ALLOWED_BASE_URLS=${STAGING}`]);
   assert.equal(resolveIn(l, { MARROW_API_KEY: dummyKey(), MARROW_BASE_URL: STAGING }).baseUrl, STAGING);
   write(path.join(l.project, '.env'), [`MARROW_API_KEY=${dummyKey()}`]);
   assert.equal(resolveIn(l, { MARROW_BASE_URL: STAGING }).baseUrl, STAGING);
@@ -338,6 +341,9 @@ test('collision: honoured sources with different endpoints never resolve to the 
   for (const endpoint of endpoints) {
     for (const source of ['env', 'owner']) {
       const l = layout();
+      if (source === 'env' && !endpoint.startsWith('http://localhost')) {
+        write(path.join(l.home, '.marrow', 'env'), [`MARROW_ALLOWED_BASE_URLS=${endpoint}`]);
+      }
       const r = source === 'env'
         ? resolveIn(l, { MARROW_API_KEY: dummyKey(), MARROW_BASE_URL: endpoint })
         : (write(path.join(l.home, '.marrow', 'env'), [`MARROW_API_KEY=${dummyKey()}`, `MARROW_BASE_URL=${endpoint}`]), resolveIn(l));

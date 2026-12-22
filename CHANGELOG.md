@@ -2,6 +2,12 @@
 
 Release notes for `@getmarrow/sdk`, newest first. The README documents only the current version; older notes live here. Feature documentation that still applies to the current code has been promoted into the README's permanent sections.
 
+## v3.9.1
+
+- Security: Protect environment-supplied `MARROW_API_KEY` against unallowlisted remote `MARROW_BASE_URL` overrides unless allowlisted in owner-only `~/.marrow/env`; official `https://api.getmarrow.ai` and loopback development URLs remain permitted.
+- Security: Harden `parseEnvFile()` with `O_NONBLOCK`, `fstatSync().isFile()`, and a 1 MiB cap against FIFO hangs and oversized files.
+- Security: Enforce `redirect: 'manual'` on authenticated API `fetch()` calls (rejecting 3xx redirects) and harden `validateBaseUrl()` to reject query/fragment/whitespace/control/wildcard/backslash/`@` while supporting IPv6 loopback `[::1]`.
+
 ## v3.9.0
 
 - New: Drop-in Vercel AI SDK (`ai` v4/v5/v6) governance adapters (`withMarrowGovernance`, `governVercelTools`, `createMarrowStepUsageRecorder`), also available at `@getmarrow/sdk/vercel-ai`.

@@ -4,7 +4,7 @@
 
 Marrow is the runtime control and proof layer for teams running AI agents. `@getmarrow/sdk` is the Node.js and TypeScript client for that layer: use it when you own the agent process and need pre-action policy gates, owner approvals, proof-backed completion, passive outcome capture, and tenant-scoped fleet learning in code.
 
-**Current version: 3.9.0.** See [What's New in v3.9.0](#whats-new-in-v390). Older release notes are in the [changelog](https://github.com/getmarrow/marrow-sdk/blob/master/CHANGELOG.md).
+**Current version: 3.9.1.** See [What's New in v3.9.1](#whats-new-in-v391). Older release notes are in the [changelog](https://github.com/getmarrow/marrow-sdk/blob/master/CHANGELOG.md).
 
 ## Contents
 
@@ -26,7 +26,7 @@ Marrow is the runtime control and proof layer for teams running AI agents. `@get
 - [Adaptive Policy](#adaptive-policy)
 - [Status, Resilience, and Client Updates](#status-resilience-and-client-updates)
 - [Model-cost usage evidence](#model-cost-usage-evidence)
-- [What's New in v3.9.0](#whats-new-in-v390)
+- [What's New in v3.9.1](#whats-new-in-v391)
 - [Configuration](#configuration)
 - [API Reference](#api-reference)
 - [Context and Workflow Examples](#context-and-workflow-examples)
@@ -431,11 +431,11 @@ Passive JSON fetch capture recognizes exact official HTTPS model endpoints (Open
 
 Streaming/SSE usage is not captured by this JSON path. Use an explicit usage adapter with authoritative final usage for streaming hosts. Proxies and unsupported endpoints do not acquire first-party billing proof from the response shape. Capturing one call does not prove complete account usage, Marrow overhead, baseline comparability or savings. Unknown facts may therefore leave dashboard costs partial or unavailable and savings pending.
 
-## What's New in v3.9.0
+## What's New in v3.9.1
 
-- New: Drop-in Vercel AI SDK (`ai` v4/v5/v6) governance adapters (`withMarrowGovernance`, `governVercelTools`, `createMarrowStepUsageRecorder`) exported from `@getmarrow/sdk` and `@getmarrow/sdk/vercel-ai`.
-- New: Drop-in OpenAI, Anthropic, and OpenRouter tool and usage adapters (`governToolExecutor` with `.handleToolCalls()`, `governToolMap`, `recordProviderUsage`) exported from `@getmarrow/sdk` and `@getmarrow/sdk/tools`.
-- Zero new runtime, optional, or peer dependencies: structurally typed adapters reuse Marrow's runtime gate, fail closed on unrecognized verdicts, skip commits for read-only `must_commit_outcome: false` calls, redact secrets and bound payloads before dispatch, and record only real provider-reported usage counts.
+- Security: `resolveMarrowEnv()` and `marrowFromEnv()` now protect environment-supplied `MARROW_API_KEY` values against unallowlisted remote `MARROW_BASE_URL` overrides (requiring explicit allowlisting in owner-only `~/.marrow/env`), while keeping official `https://api.getmarrow.ai` and loopback development URLs working.
+- Security: `parseEnvFile()` uses non-blocking bounded file reads (`O_NONBLOCK`, regular-file check, 1 MiB cap) to prevent FIFO hangs or memory exhaustion on untrusted repositories.
+- Security: Authenticated API requests set `redirect: 'manual'` (rejecting 3xx responses instead of auto-following) and `validateBaseUrl()` rejects query strings, fragments, whitespace, control characters, wildcards, backslashes, and `@` while supporting IPv6 loopback `[::1]`.
 
 Older release notes: [changelog](https://github.com/getmarrow/marrow-sdk/blob/master/CHANGELOG.md).
 
